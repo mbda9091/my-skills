@@ -1,0 +1,4 @@
+interface:
+  display_name: "双 Agent 开发协作"
+  short_description: "主 Agent 负责两阶段规划与代码审查，固定子 Agent 实现、自测和返修"
+  default_prompt: "使用 $dual-agent-dev 协作开发：由主 Agent 先规划并按确认结果细化设计，授权实施后让固定子 Agent 落地、自测，并由主审查返修至通过。"
