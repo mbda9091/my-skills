@@ -1,13 +1,13 @@
-# session-scan 接入
+# agent-session 接入
 
-先检查 `command -v session-scan` 和 `session-scan --help`，以当前安装版本为准。不要假设存在 `read`、`export`、`--session-id` 等接口。
+先检查 `command -v agent-session`，按需查看 `agent-session scan --help` 或 `agent-session usage --help`，以当前安装版本为准。不要假设存在 `read`、`export`、`--session-id` 等接口。
 
 ## 定位文件
 
 以下日期和目录是示例，调用时换成用户要求的范围：
 
 ```bash
-session-scan --source all \
+agent-session scan --source all \
   --directory /path/to/project \
   --since '2026-11-23T00:00:00+08:00' \
   --until '2026-11-24T00:00:00+08:00'
@@ -19,7 +19,7 @@ session-scan --source all \
 - 日期 `YYYY-MM-DD` 按运行环境本地时区解释，`--since` 包含当天起点，`--until` 包含当天全天。带时区的 ISO 时间则采用左闭右开区间；优先使用明确时区以避免环境差异。
 - 按消息发生时间选择文件，不是按文件修改时间。没有时间筛选时，返回结果可能只检查过文件头。
 
-## 解释返回结果
+## 解释 scan 返回结果
 
 JSON 顶层包含 `schema_version`、`status`、`filters`、`results`、`summary`、`warnings`、`errors`。
 
@@ -40,3 +40,16 @@ JSON 顶层包含 `schema_version`、`status`、`filters`、`results`、`summary
 - 不能只按 `role` 抽文本：工具结果可能承载执行证据，注入内容也可能带有用户角色。结构不明确时先查看少量记录确认，再分段读取；无法确认的范围明确标注。
 
 选中文件后仍需按正文时间过滤。范围外的历史只补充必要背景；某个工具结果缺少时间时，结合关联调用及相邻事件判断，不自行编造时间。
+
+## 查询用量：不读取会话正文
+
+```bash
+agent-session usage --source all --since 2026-11-23 --until 2026-11-23
+```
+
+筛选选项与 `scan` 相同。`usage` 按调用发生时间计用量，按提问时间计输入。两组结果不一定来自相同文件，不能先用 `scan` 的命中列表限制用量。未指定时间会统计全部符合条件的历史。只问单个会话时在 `sessions` 中按 `source` 和 `session_id` 精确选取；不能把全局指标当作该会话的统计。
+
+- 先检查退出码、`status`、`errors` 和相关汇总的 `complete`。不完整时注明已知小计与缺口；缺失值不是零。没有可用结果时说明原因，不自行扫描目录或安装工具。
+- `summary` 给出调用数、已知输出和 `output_distribution`。`metrics` 按项报告已知样本与合计；输入、缓存、推理和总量不可直接相加。`projects`、`dates`、`sources` 是同一批调用的不同分组，不重复求和。
+- `efficiency` 分开列人工提问、轮次和模型调用。一次提问可能有多次调用；`tool_call_count` 计带工具调用的模型输出，不是工具执行次数。报告均值时带上对应有效轮数。
+- `models` 按平台与模型分组，结合 `model_coverage` 说明未知项。DSH 的 `cache_hit_rate` 为 null，不能当成零或与 Codex 直接比较。不用 token 数推断质量或账单。
