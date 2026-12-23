@@ -108,6 +108,64 @@ class ProjectCLI(unittest.TestCase):
         self.cli("validate")
         self.assertEqual(before, self.snapshot())
 
+    def test_project_sections_survive_index_refresh(self):
+        self.cli(
+            "generate",
+            "--kind",
+            "project",
+            "--id",
+            "prj-team",
+            "--title",
+            "团队",
+            "--path",
+            "plan/team/PROJECT.md",
+            "--write",
+        )
+        project = self.root / "plan/team/PROJECT.md"
+        text = project.read_text()
+        sections = [line for line in text.splitlines() if line.startswith("## ")]
+        self.assertEqual(
+            sections,
+            [
+                "## 1. 项目背景与目标",
+                "## 2. 范围与边界",
+                "## 3. 总体方案与技术路线",
+                "## 4. 阶段规划与里程碑",
+                "## 5. 子项目与交付方案",
+                "## 6. 项目验收标准",
+                "## 7. 关键决策与方向校准",
+                "## 8. 风险与遗留事项",
+                "## 9. 项目验收记录",
+                "## 10. 当前进展与下一步",
+            ],
+        )
+        start, end = "<!-- project-index:start -->", "<!-- project-index:end -->"
+        self.assertTrue(
+            text.index(sections[4]) < text.index(start) < text.index(end) < text.index(sections[5])
+        )
+        text = text.replace(start, "试点支撑第一阶段。\n\n" + start)
+        project.write_text(text)
+        self.cli(
+            "generate",
+            "--kind",
+            "pev",
+            "--id",
+            "pev-pilot",
+            "--parent",
+            "prj-team",
+            "--title",
+            "试点",
+            "--path",
+            "plan/team/pilot.md",
+            "--write",
+        )
+        updated = project.read_text()
+        self.assertIn("pilot.md", updated.split(start)[1].split(end)[0])
+        self.assertEqual(
+            text.split("---", 2)[2].split(start)[0], updated.split("---", 2)[2].split(start)[0]
+        )
+        self.assertEqual(text.split(end)[1], updated.split(end)[1])
+
     def test_reparent_cycle_and_detach(self):
         top = self.node("prj-top", subs=["pev-a", "prj-sub"])
         sub = self.node("prj-sub", "prj-top")
